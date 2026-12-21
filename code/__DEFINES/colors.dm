@@ -85,7 +85,7 @@
 #define CLOTHING_COLOR_NAMES	list("Red","Purple","Black","Brown","Green","Blue","Yellow","Teal","White","Orange","Magenta")
 
 // Patron colors
-#define COLOR_PATRON_ABYSSOR "#0077BE"
+#define COLOR_PATRON_ABYSSOR "#4a6193"
 #define COLOR_PATRON_ASTRATA "#FFDF22"
 #define COLOR_PATRON_DENDOR "#A4835B"
 #define COLOR_PATRON_EORA "#C154C1"
@@ -129,3 +129,9 @@
 			return CLOTHING_ORANGE
 		if("Magenta")
 			return CLOTHING_MAGENTA
+
+#define CLOTHING_CHALK_WHITE		"#f4ecde"
+#define CLOTHING_DARK_GREY			"#505050"
+#define CLOTHING_GOLD_METALLIC		"#b0955d"
+#define CLOTHING_SCARLET			"#b8252c"
+#define CLOTHING_YARROW				"#f0cb76"

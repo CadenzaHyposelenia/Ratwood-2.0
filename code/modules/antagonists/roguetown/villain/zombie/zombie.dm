@@ -3,8 +3,8 @@
 
 /datum/antagonist/zombie
 	name = "Deadite"
-	antag_hud_type = ANTAG_HUD_TRAITOR
-	antag_hud_name = "zombie"
+	antag_hud_type = ANTAG_HUD_ZOMBIE
+	antag_hud_name = "zombie_hud"
 	show_in_roundend = FALSE
 	rogue_enabled = TRUE
 	/// SET TO FALSE IF WE DON'T TURN INTO ROTMEN WHEN REMOVED
@@ -44,7 +44,6 @@
 		TRAIT_EASYDISMEMBER,
 		TRAIT_NOPAIN,
 		TRAIT_NOPAINSTUN,
-		TRAIT_NOBREATH,
 		TRAIT_NOBREATH,
 		TRAIT_TOXIMMUNE,
 		TRAIT_CHUNKYFINGERS,
@@ -151,6 +150,7 @@
 */
 ///Remove zombification - cure rot, surgical rot remove
 /datum/antagonist/zombie/on_removal()
+	remove_own_antag_hud()
 	// Restore the body we deadified, not whatever mob the mind now occupies
 	var/mob/living/carbon/human/zombie = deadite_body_ref?.resolve()
 	if(!ishuman(zombie))
@@ -158,7 +158,7 @@
 	if(zombie)
 
 		zombie.infected = FALSE // Makes sure admins removing deadification removes the infected var if they do it before they turn
-		zombie.verbs -= /mob/living/carbon/human/proc/zombie_seek
+		remove_verb(zombie, /mob/living/carbon/human/proc/zombie_seek)
 		zombie.mind?.special_role = special_role
 		zombie.ambushable = ambushable
 
@@ -188,7 +188,7 @@
 			if(vice.ephemeral)
 				zombie.vices -= vice
 		
-		zombie.update_body()
+		zombie.queue_icon_update(PENDING_UPDATE_BODY_REDRAW)
 
 		zombie.STASTR = src.STASTR
 		zombie.STASPD = src.STASPD
@@ -232,10 +232,10 @@
 				to_chat(zombie, span_green("I no longer crave for flesh..."))
 
 		for(var/obj/item/bodypart/zombie_part as anything in zombie.bodyparts) //Cure all limbs
-			zombie_part.rotted = FALSE
+			zombie_part.set_rotted(FALSE)
 			zombie_part.update_disabled()
 			zombie_part.update_limb()
-		zombie.update_body()
+		zombie.queue_icon_update(PENDING_UPDATE_BODY_REDRAW)
 	// Bandaid to fix the zombie ghostizing not allowing you to re-enter
 	if(zombie)
 		var/mob/dead/observer/ghost = zombie.get_ghost(TRUE)
@@ -285,10 +285,10 @@
 	var/datum/language_holder/language_holder = zombie.get_language_holder()
 	prior_default_language = language_holder.selected_default_language
 	language_holder.selected_default_language = /datum/language/undead
-	zombie.verbs |= /mob/living/carbon/human/proc/zombie_seek
+	add_verb(zombie, /mob/living/carbon/human/proc/zombie_seek)
 	for(var/obj/item/bodypart/zombie_part as anything in zombie.bodyparts)
 		if(!zombie_part.rotted && !zombie_part.skeletonized)
-			zombie_part.rotted = TRUE
+			zombie_part.set_rotted(TRUE)
 		zombie_part.update_disabled()
 
 	zombie.add_client_colour(/datum/client_colour/monochrome)
@@ -306,16 +306,20 @@
 
 //Add claws here if wanted.
 
-	zombie.update_body()
+	zombie.queue_icon_update(PENDING_UPDATE_BODY_REDRAW)
 	to_chat(zombie, span_narsiesmall("Hungry... so hungry... I CRAVE FLESH!"))
 	zombie.cmode_music = 'sound/music/combat_weird.ogg'
 
+	// Let's bring back the old strength
+	zombie.STASTR = rand(16,18)
 
 	// This is the original first commit values for it, aka 5-7
 	zombie.STASPD = rand(5,7)
 
 	zombie.STAINT = 1
 	has_turned = TRUE
+	// Only on rising, so the infected who haven't turned stay hidden from deadites
+	add_antag_hud(antag_hud_type, antag_hud_name, zombie)
 	// Drop your helm and gorgies boy you won't need it anymore!!!
 	var/static/list/removed_slots = list(
 		SLOT_HEAD,
@@ -346,15 +350,12 @@
 		qdel(src)
 		return
 
-	
-
 	zombie.set_blood_volume(BLOOD_VOLUME_NORMAL)
 	zombie.setOxyLoss(0, updating_health = FALSE, forced = TRUE)
 	zombie.setToxLoss(0, updating_health = FALSE, forced = TRUE)
-	if(!infected_wake)	// if we died, heal all this too
-		zombie.adjustBruteLoss(-INFINITY, updating_health = FALSE, forced = TRUE)
-		zombie.adjustFireLoss(-INFINITY, updating_health = FALSE, forced = TRUE)
-		zombie.heal_wounds(INFINITY)
+	zombie.adjustBruteLoss(-INFINITY, updating_health = FALSE, forced = TRUE)
+	zombie.adjustFireLoss(-INFINITY, updating_health = FALSE, forced = TRUE)
+	zombie.heal_wounds(INFINITY)
 	if(zombie.stat == DEAD)
 		if(!zombie.become_alive(UNCONSCIOUS)) // Backstops the pre-heal foreign gate above
 			qdel(src)
@@ -372,6 +373,11 @@
 	if(zombie.stat >= DEAD)
 		//could not revive
 		qdel(src)
+
+	zombie.fullscreen_redflash("redflash3")
+	zombie.emote("scream") // Warning for nearby players
+	zombie.Knockdown(1)
+	zombie.remove_status_effect(/datum/status_effect/zombie_infection)
 
 /datum/antagonist/zombie/greet()
 	to_chat(owner.current, span_userdanger("Death is not the end..."))
@@ -426,12 +432,10 @@
 	zombie.set_blood_volume(BLOOD_VOLUME_NORMAL)
 	zombie.setOxyLoss(0, updating_health = FALSE, forced = TRUE) // Zombies don't breathe
 	zombie.setToxLoss(0, updating_health = FALSE, forced = TRUE) // Zombies are immune to poison
-
-	if (infected_wake || converted)
-		zombie.adjustBruteLoss(-INFINITY, updating_health = FALSE, forced = TRUE)
-		zombie.adjustFireLoss(-INFINITY, updating_health = FALSE, forced = TRUE)
-		zombie.heal_wounds(INFINITY) // Heal all non-permanent wounds
-		to_chat(zombie, span_userdanger("Your bones snap back into place and your flesh knits itself back together as you rise again in undeath."))
+	zombie.adjustBruteLoss(-INFINITY, updating_health = FALSE, forced = TRUE)
+	zombie.adjustFireLoss(-INFINITY, updating_health = FALSE, forced = TRUE)
+	zombie.heal_wounds(INFINITY) // Heal all non-permanent wounds
+	to_chat(zombie, span_userdanger("Your bones snap back into place and your flesh knits itself back together as you rise again in undeath."))
 
 	if(zombie.stat == DEAD)
 		if(!zombie.become_alive(UNCONSCIOUS)) // Backstops the pre-heal foreign gate above. The corpse stays
@@ -467,18 +471,18 @@
 ///Making sure they're not any other antag as well as adding the zombie datum to their mind
 /mob/living/carbon/human/proc/zombie_check_can_convert()
 	if(!mind)
-		return
+		return FALSE
 	if(mind.has_antag_datum(/datum/antagonist/vampire))
-		return
+		return FALSE
 	if(mind.has_antag_datum(/datum/antagonist/werewolf))
-		return
+		return FALSE
 	if(mind.has_antag_datum(/datum/antagonist/zombie))
-		return
+		return FALSE
 	if(mind.has_antag_datum(/datum/antagonist/skeleton))
-		return
+		return FALSE
 	if(mind.has_antag_datum(/datum/antagonist/gnoll))
 		return FALSE
 	if(HAS_TRAIT(src, TRAIT_ZOMBIE_IMMUNE))
-		return
+		return FALSE
 	return mind.add_antag_datum(/datum/antagonist/zombie)
 

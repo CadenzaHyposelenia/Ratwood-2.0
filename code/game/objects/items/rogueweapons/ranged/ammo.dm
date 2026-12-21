@@ -1,13 +1,16 @@
-#define ARROW_DAMAGE		50
-#define BOLT_DAMAGE			70
-#define BULLET_DAMAGE		80
-#define ARROW_PENETRATION	40
-#define BOLT_PENETRATION	50
-#define BULLET_PENETRATION	100
+/// Embedding for a lodged arrow: it stays until pulled out, which takes time and hurts. Heads differ in bleed and tearing.
+#define ARROW_EMBEDDING(bloodloss, removal_pain) list("embedded_fall_chance" = 0, "embedded_unsafe_removal_time" = 15, "embedded_bloodloss" = bloodloss, "embedded_unsafe_removal_pain_multiplier" = removal_pain)
 
 //parent of all bolts and arrows ฅ^•ﻌ•^ฅ
-/obj/item/ammo_casing/caseless/rogue/
+/obj/item/ammo_casing/caseless/rogue
 	firing_effect_type = null
+	icon = 'icons/roguetown/weapons/ammo.dmi'
+	var/ammo_weight = 1 // Weight cost in a quiver. Default 1, heavy ammo costs more.
+
+/obj/item/ammo_casing/caseless/rogue/get_mechanics_examine(mob/user)
+	. = ..()
+	. += span_info("Projectiles have maximum and minimum falloff ranges, with particular falloff factors for damage.")
+	. += span_info("If the target is hit between the maximum and minimum tile range, then the full force is delivered.")
 
 //bolts ฅ^•ﻌ•^ฅ
 
@@ -63,7 +66,7 @@
 	name = "bolt"
 	damage = 70
 	damage_type = BRUTE
-	armor_penetration = 50
+	armor_penetration = PEN_HEAVY
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "bolt_proj"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/bolt
@@ -78,7 +81,7 @@
 //more speed and damage vs NPCs but less pen
 /obj/projectile/bullet/reusable/bolt/bronze
 	damage = 70
-	armor_penetration = 40
+	armor_penetration = PEN_MEDIUM
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/bolt/bronze
 	icon_state = "bronzebolt_proj"
 	npc_simple_damage_mult = 3
@@ -86,7 +89,7 @@
 
 /obj/projectile/bullet/reusable/bolt/decrepit
 	damage = 40
-	armor_penetration = 30
+	armor_penetration = PEN_LIGHT
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/bolt/decrepit
 
 /obj/projectile/bullet/reusable/bolt/ancient
@@ -94,7 +97,7 @@
 
 /obj/projectile/bullet/reusable/bolt/blunt
 	damage = 25
-	armor_penetration = 0
+	armor_penetration = PEN_NONE
 	embedchance = 1//freak accident
 	woundclass = BCLASS_BLUNT
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/bolt/blunt
@@ -103,7 +106,7 @@
 
 /obj/projectile/bullet/reusable/bolt/heavyblunt
 	damage = 70
-	armor_penetration = 50
+	armor_penetration = PEN_HEAVY
 	embedchance = 2//freak accident
 	woundclass = BCLASS_BLUNT
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/bolt/heavyblunt
@@ -122,7 +125,7 @@
 /obj/projectile/bullet/reusable/bolt/blacksteel
 	name = "blacksteel bolt"
 	damage = 70
-	armor_penetration = 80
+	armor_penetration = PEN_BSTEEL
 	icon_state = "blacksteelbolt_proj"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/bolt/blacksteel
 	embedchance = 80
@@ -160,6 +163,18 @@
 	dropshrink = 0.6
 	possible_item_intents = list(/datum/intent/dagger/cut, /datum/intent/dagger/thrust)
 	max_integrity = 10
+	embedding = ARROW_EMBEDDING(1, 10)
+
+/// Working an arrow out of yourself takes a moment. Someone else can pull it straight out.
+/obj/item/ammo_casing/caseless/rogue/arrow/get_embed_removal_time(mob/user, mob/living/target)
+	if(user != target)
+		return 0
+	return ..()
+
+/// Lodged arrows are drawn from their projectile's sprite.
+/obj/item/ammo_casing/caseless/rogue/arrow/get_embedded_overlay_state()
+	var/obj/projectile/arrow_type = projectile_type
+	return arrow_type ? initial(arrow_type.icon_state) : null
 
 /obj/item/ammo_casing/caseless/rogue/arrow/blunt
 	name = "blunt arrow"
@@ -191,6 +206,8 @@
 	to iron-heads on another. With flight feathers lashed it will fly true to its \
 	shooters will."
 	projectile_type = /obj/projectile/bullet/reusable/arrow/iron
+	// Barbed: bleeds more and tears coming out.
+	embedding = ARROW_EMBEDDING(1.5, 15)
 
 /obj/item/ammo_casing/caseless/rogue/arrow/iron/decrepit
 	name = "decrepit broadhead arrow"
@@ -205,6 +222,8 @@
 	desc = "Bundles of steam straightened dowels are notched at one end and fastened \
 	to steel-heads on another. Crafted for more well-prepared targets."
 	projectile_type = /obj/projectile/bullet/reusable/arrow/steel
+	// Narrow point: a cleaner wound.
+	embedding = ARROW_EMBEDDING(0.75, 8)
 
 /obj/item/ammo_casing/caseless/rogue/arrow/steel/ancient
 	name = "ancient bodkin arrow"
@@ -217,7 +236,7 @@
 	damage = 20
 	damage_type = BRUTE
 	npc_simple_damage_mult = 2
-	armor_penetration = 10
+	armor_penetration = PEN_LIGHT
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "arrow_proj"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/arrow
@@ -227,6 +246,11 @@
 	woundclass = BCLASS_PIERCE
 	flag = "piercing"
 	speed = 0.4
+	// Bow damage scales hard with PER, so arrows wear armor at a fraction of it: roughly a sword cut when they glance off,
+	// between a sword and a mace when they get through.
+	pen_integrity_factor = 0.5
+	blocked_integrity_factor = 0.25
+	embed_needs_full_pen = TRUE
 
 /obj/projectile/bullet/reusable/arrow/on_hit(atom/target)
 	..()
@@ -249,7 +273,7 @@
 	name = "blunt arrow"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/arrow/blunt
 	damage = 15
-	armor_penetration = 0
+	armor_penetration = PEN_NONE
 	embedchance = 0
 	woundclass = BCLASS_BLUNT
 
@@ -263,15 +287,114 @@
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/arrow/iron
 
 	damage = 40
-	armor_penetration = 20
-	embedchance = 30
+	armor_penetration = PEN_LIGHT
+	embedchance = 60
 	npc_simple_damage_mult = 2
+
+/obj/projectile/bullet/reusable/arrow/iron/paint
+	name = "painted arrow"
+	ammo_type = null
+	icon_state = "paint_arrow"
+	damage = 10
+	armor_penetration = PEN_LIGHT
+	flag = "piercing"
+	/// Track if this projectile was primed by the paint bow when shot
+	var/primed = FALSE
+	embedchance = 0
+
+/obj/item/ammo_casing/caseless/rogue/arrow/iron/paint
+	name = "dream shard"
+	icon_state = "paint_arrow"
+	desc = "A painted arrow, it almost doesn't seem real, if not for the fact it reflects with iridescent light."
+	projectile_type = /obj/projectile/bullet/reusable/arrow/iron/paint/shard
+	item_flags = DROPDEL
+
+/obj/item/ammo_casing/caseless/rogue/arrow/iron/paint/coat
+	name = "shielding paint"
+	desc = "A glob of paint held together by an unseen force, it clings to flesh."
+	projectile_type = /obj/projectile/bullet/reusable/arrow/iron/paint/coat
+
+/obj/item/ammo_casing/caseless/rogue/arrow/iron/paint/grasp
+	name = "abyssal tendril"
+	desc = "A grasping appendage from the depths, its form shimmers and wavers in the light."
+	projectile_type = /obj/projectile/bullet/reusable/arrow/iron/paint/grasp
+
+/obj/projectile/bullet/reusable/arrow/iron/paint/shard/on_hit(atom/target, blocked = 0, piercing_hit = FALSE)
+	// If not primed, or if it didn't hit a living mob, act like a standard arrow
+	if(!primed || !isliving(target))
+		return ..()
+
+	var/mob/living/living_target = target
+	var/mob/living/caster = firer
+
+	living_target.adjustBruteLoss(10)
+	living_target.apply_status_effect(/datum/status_effect/debuff/ink_leak, caster)
+	return ..()
+
+/obj/projectile/bullet/reusable/arrow/iron/paint/coat
+	name = "shielding paint"
+	nodamage = TRUE
+	embedchance = 0
+
+/obj/projectile/bullet/reusable/arrow/iron/paint/coat/on_hit(atom/target, blocked = 0, piercing_hit = FALSE)
+	var/mob/living/carbon/human/H = target
+	// If not primed, or if it didn't hit a living mob, or they have skin armor/ward already, act like a standard arrow
+	if(!primed || !ishuman(target) || H.skin_armor)
+		return ..()
+
+	var/obj/item/clothing/suit/roguetown/armor/manual/arcyne_ward/bestowed/paint/ward = new /obj/item/clothing/suit/roguetown/armor/manual/arcyne_ward/bestowed/paint(H)
+	H.skin_armor = ward
+	ward.setup_ward(H)
+	ward.set_duration(15 SECONDS) // shouldn't be impossible to wait out but mostly you just want to whack them
+
+	H.visible_message(span_notice("[H] is coated in protective - but fragile - ink!"))
+
+/obj/item/clothing/suit/roguetown/armor/manual/arcyne_ward/bestowed/paint
+	name = "painted ward"
+	desc = "A thick coating of shielding paint. Looks protective, but fragile."
+	break_sound = 'sound/magic/slimesquish.ogg'	// it's paint
+	armor = ARMOR_INDESTRUCTIBLE				// nearly total protection from everything...
+	max_integrity = 1							// but only blocks 1 attack
+	ward_color = "#5c0099"
+
+/obj/item/clothing/suit/roguetown/armor/manual/arcyne_ward/bestowed/paint/obj_break(damage_flag)
+	if(obj_broken)
+		return
+	obj_broken = TRUE
+	if(ward_owner)
+		ward_owner.visible_message(span_yellow("<i>[ward_owner]'s painted coating fades away!</i>"))
+	if(break_sound)
+		playsound(get_turf(src), break_sound, 120, TRUE)
+	addtimer(CALLBACK(src, PROC_REF(shatter_delete)), 0)
+
+/obj/projectile/bullet/reusable/arrow/iron/paint/grasp
+	name = "abyssal tendril"
+	nodamage = TRUE
+	embedchance = 0
+
+/obj/projectile/bullet/reusable/arrow/iron/paint/grasp/on_hit(atom/target, blocked = 0, piercing_hit = FALSE)
+	// If not primed, or if it didn't hit a living mob, or they don't have paint affinity, act like a standard arrow
+	if(!primed || !isliving(target) || !HAS_TRAIT(target, TRAIT_INK_AFFINITY))
+		return ..()
+
+	var/mob/living/living_target = target
+	var/mob/living/caster = firer
+
+	var/target_turf = get_step(caster, get_dir(caster, target))
+	if(!istype(target_turf, /turf/open) || living_target.can_zFall(target_turf))
+		target_turf = get_turf(caster) // fallback: don't put people in walls, or throw them off cliffs
+		living_target.set_resting(TRUE, TRUE)
+	playsound(get_turf(living_target), 'sound/foley/footsteps/FTWAT_1.ogg', 100)
+	playsound(target_turf, 'sound/foley/footsteps/FTWAT_1.ogg', 100)
+	living_target.visible_message(span_warning("[living_target] is pulled to [caster] by a shimmering tendril!"), span_warning("I'm grabbed by a shimmering tendril!")) // do this before move so the yanking isn't silent for those near the original location. also out the caster in case they're trying to be sneaky about this
+	living_target.forceMove(target_turf)
+	return ..()
 
 /obj/projectile/bullet/reusable/arrow/iron/decrepit
 	name = "decrepit broadhead arrow"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/arrow/iron/decrepit
 	damage = 20
-	armor_penetration = 0
+	armor_penetration = PEN_NONE
 
 /obj/projectile/bullet/reusable/arrow/steel
 	name = "bodkin arrow"
@@ -279,10 +402,12 @@
 
 	accuracy = 75
 	damage = 25
-	armor_penetration = 45
-	embedchance = 80
+	armor_penetration = PEN_HEAVY
+	embedchance = 50
 	speed = 0.6
 	npc_simple_damage_mult = 3
+	// Bodkins beat most armor, so they wear it less per hit than blunt weapons do.
+	pen_integrity_factor = 0.35
 
 /obj/projectile/bullet/reusable/arrow/steel/ancient
 	name = "ancient bodkin arrow"
@@ -293,7 +418,7 @@
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/arrow/bronze
 	icon_state = "bronzearrow_proj"
 	damage = 50
-	armor_penetration = 0//buwomp
+	armor_penetration = PEN_NONE//buwomp
 	embedchance = 70
 	npc_simple_damage_mult = 3 //More damage over simplemobs!
 	speed = 0.15 // Faster!
@@ -304,14 +429,15 @@
 	desc = "A magnificent arrow of blacksteel. It shreds flesh, pierces armor, and \
 	always lands where one aims; perfect, yet marred by a prohibitively high cost."
 	projectile_type = /obj/projectile/bullet/reusable/arrow/blacksteel
+	embedding = ARROW_EMBEDDING(0.75, 8)
 
 /obj/projectile/bullet/reusable/arrow/blacksteel
 	name = "blacksteel arrow"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/arrow/blacksteel
 	damage = 50
-	armor_penetration = 45
+	armor_penetration = PEN_BSTEEL
 	icon_state = "blacksteelarrow_proj"
-	embedchance = 80
+	embedchance = 50
 	npc_simple_damage_mult = 7 //..or 350 damage against a mindless mob.
 	accuracy = 100
 
@@ -522,7 +648,7 @@
 /obj/projectile/bullet/reusable/arrow/orc
 	damage = 20
 	damage_type = BRUTE
-	armor_penetration = 25
+	armor_penetration = PEN_LIGHT
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "arrow_proj"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/arrow/stone
@@ -536,7 +662,7 @@
 /obj/projectile/bullet/reusable/arrow/ancient
 	damage = 10
 	damage_type = BRUTE
-	armor_penetration = 25
+	armor_penetration = PEN_LIGHT
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "arrow_proj"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/arrow/stone
@@ -551,7 +677,7 @@
 	name = "stone"
 	damage = 25
 	damage_type = BRUTE
-	armor_penetration = 30
+	armor_penetration = PEN_MEDIUM
 	icon = 'icons/roguetown/items/natural.dmi'
 	icon_state = "stone1"
 	ammo_type = /obj/item/natural/stone
@@ -629,6 +755,9 @@
 
 /obj/structure/spider/stickyweb/mirespider/CanPass(atom/movable/mover, turf/target)
 	if(isliving(mover))
+		var/mob/living/passenger = mover
+		if(passenger.get_mountable_mount())
+			return TRUE
 		if(prob(25) && !HAS_TRAIT(mover, TRAIT_WEBWALK))
 			to_chat(mover, "<span class='danger'>I get stuck in \the [src] for a moment.</span>")
 			return FALSE
@@ -647,7 +776,7 @@
 	icon_state = "ijavelin"
 	wlength = WLENGTH_NORMAL
 	w_class = WEIGHT_CLASS_BULKY
-	armor_penetration = 40					//Redfined because.. it's not a weapon, it's an 'arrow' basically.
+	armor_penetration = PEN_MEDIUM					//Redfined because.. it's not a weapon, it's an 'arrow' basically.
 	max_integrity = 50						//Breaks semi-easy, stops constant re-use.
 	wdefense = 3							//Worse than a spear
 	thrown_bclass = BCLASS_STAB				//Knives are slash, lets try out stab and see if it's too strong in terms of wounding.
@@ -673,7 +802,7 @@
 
 /obj/item/ammo_casing/caseless/rogue/javelin/steel
 	force = 16
-	armor_penetration = 50
+	armor_penetration = PEN_HEAVY
 	name = "steel javelin"
 	desc = "A tool used for centuries, as early as recorded history. This one is tipped with a steel head; perfect for piercing armor!"
 	icon_state = "javelin"
@@ -691,7 +820,7 @@
 	name = "decrepit javelin"
 	desc = "A missile of frayed bronze. Before you is your weapon; that which rose Man out of the mud, and brought the Beasts of Old Syon to heel. When were you last aware of any other part of you? Do you recall seeing the world in any other way?"
 	force = 9
-	armor_penetration = 30
+	armor_penetration = PEN_MEDIUM
 	max_integrity = 50		
 	throwforce = 20
 	color = "#bb9696"
@@ -703,7 +832,7 @@
 	icon_state = "bjavelin"
 	force = 20
 	throwforce = 36	//Devastating against unarmored foes, but with nearly halved armor penetration.
-	armor_penetration = 20
+	armor_penetration = PEN_LIGHT
 	embedding = list("embedded_pain_multiplier" = 4, "embed_chance" = 80, "embedded_fall_chance" = 5)
 	thrown_bclass = BCLASS_PICK
 	smeltresult = null // 1 Ingot = 2 Javelins
@@ -714,7 +843,7 @@
 	icon_state = "sjavelin"
 	is_silver = TRUE
 	throwforce = 25							//Less than steel because it's.. silver. Good at killing vampires/WW's still.
-	armor_penetration = 60
+	armor_penetration = PEN_HEAVY
 	thrown_bclass = BCLASS_PICK				//Bypasses crit protection better than stabbing. Makes it better against heavy-targets.
 	smeltresult = /obj/item/ingot/silver // 2 ingots = 2 javelins so this can smelt.
 
@@ -743,7 +872,7 @@
 	max_integrity = 50						//In-line with other stabbing weapons.
 	force = 18
 	throwforce = 36
-	armor_penetration = 80 //heart crits are funny
+	armor_penetration = PEN_BSTEEL //heart crits are funny
 	thrown_bclass = BCLASS_PICK				
 	embedding = list("embedded_pain_multiplier" = 5, "embed_chance" = 60, "embedded_fall_chance" = 10)
 	smeltresult = null
@@ -840,7 +969,7 @@
 	desc = "If you're reading this: duck."
 	damage = 25
 	damage_type = BRUTE
-	armor_penetration = 0
+	armor_penetration = PEN_NONE
 	npc_simple_damage_mult = 2
 	icon = 'icons/roguetown/items/natural.dmi'
 	icon_state = "stone1"
@@ -872,7 +1001,7 @@
 	desc = "If you're reading this: duck."
 	damage = 25
 	damage_type = BRUTE
-	armor_penetration = 0
+	armor_penetration = PEN_NONE
 	icon = 'icons/roguetown/items/natural.dmi'
 	icon_state = "stone1"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet
@@ -903,7 +1032,7 @@
 /obj/projectile/bullet/reusable/sling_bullet/stone
 	name = "stone sling bullet"
 	damage = 30 //proper stones are better
-	armor_penetration = 0
+	armor_penetration = PEN_NONE
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet/stone
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "musketball_proj"
@@ -911,7 +1040,7 @@
 /obj/projectile/bullet/reusable/sling_bullet/bronze
 	name = "bronze sling bullet"
 	damage = 35
-	armor_penetration = 20 //Slightly more damage, but with -33% AP.
+	armor_penetration = PEN_LIGHT //Slightly more damage, but with -33% AP.
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet/bronze
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "bronzeslingbullet_proj"
@@ -919,7 +1048,7 @@
 /obj/projectile/bullet/reusable/sling_bullet/decrepit
 	name = "decrepit sling bullet"
 	damage = 15
-	armor_penetration = 0
+	armor_penetration = PEN_NONE
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet/decrepit
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "musketball_proj"
@@ -927,7 +1056,7 @@
 /obj/projectile/bullet/reusable/sling_bullet/ancient
 	name = "ancient sling bullet"
 	damage = 30
-	armor_penetration = 30
+	armor_penetration = PEN_MEDIUM
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet/ancient
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "musketball_proj"
@@ -935,7 +1064,7 @@
 /obj/projectile/bullet/reusable/sling_bullet/iron
 	name = "iron sling bullet"
 	damage = 30
-	armor_penetration = 30
+	armor_penetration = PEN_MEDIUM
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet/iron
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "musketball_proj"
@@ -943,7 +1072,7 @@
 /obj/projectile/bullet/reusable/sling_bullet/steel
 	name = "steel sling bullet"
 	damage = 30
-	armor_penetration = 45 // extra  50% armour pierce over iron
+	armor_penetration = PEN_HEAVY // extra  50% armour pierce over iron
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet/steel
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "musketball_proj"
@@ -952,7 +1081,7 @@
 /obj/projectile/bullet/reusable/sling_bullet/steelblessed
 	name = "holy steel sling bullet"
 	damage = 30
-	armor_penetration = 45 // extra  50% armour pierce over iron
+	armor_penetration = PEN_HEAVY // extra  50% armour pierce over iron
 	npc_simple_damage_mult = 4 // Ai doesnt need nice things
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet/steelblessed
 	icon = 'icons/roguetown/weapons/ammo.dmi'
@@ -971,7 +1100,7 @@
 /obj/projectile/bullet/reusable/sling_bullet/silver
 	name = "silver sling bullet"
 	damage = 25   // 5 less damage and 10 less ap, but extra damage on silver weak
-	armor_penetration = 20
+	armor_penetration = PEN_LIGHT
 	npc_simple_damage_mult = 5 // AI doesnt need nice things
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet/silver
 	icon = 'icons/roguetown/weapons/ammo.dmi'
@@ -990,7 +1119,7 @@
 /obj/projectile/bullet/reusable/sling_bullet/silverblessed
 	name = "blessed silver sling bullet"
 	damage = 35   // better then bronze because divine power
-	armor_penetration = 30
+	armor_penetration = PEN_MEDIUM
 	npc_simple_damage_mult = 6 // AI doesnt need nice things (+ blessed)
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet/silverblessed
 	icon = 'icons/roguetown/weapons/ammo.dmi'
@@ -1012,7 +1141,7 @@
 	icon_state = "blacksteelslingbullet_proj"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/sling_bullet/blacksteel
 	damage = 50
-	armor_penetration = 35
+	armor_penetration = PEN_HEAVY
 
 /obj/item/ammo_casing/caseless/rogue/bolt/holy
 	name = "sunderbolt"
@@ -1030,7 +1159,7 @@
 	name = "sunderbolt"
 	damage = 35 //Halved damage, but same penetration.
 	damage_type = BRUTE
-	armor_penetration = 50
+	armor_penetration = PEN_HEAVY
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "bolthwater_proj"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/bolt/holy
@@ -1063,7 +1192,7 @@
 	name = "heavy bolt"
 	damage = 80
 	damage_type = BRUTE
-	armor_penetration = 80
+	armor_penetration = PEN_BSTEEL
 	icon = 'icons/roguetown/weapons/ammo.dmi'
 	icon_state = "bolt_proj"
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/heavy_bolt
@@ -1088,6 +1217,7 @@
 	name = "stake bolt"
 	damage = 50
 	ammo_type = /obj/item/ammo_casing/caseless/rogue/heavy_bolt/holy
+	icon = 'icons/roguetown/weapons/ammo.dmi'
 	hitsound = 'sound/combat/hits/hi_bolt (3).ogg'
 	speed = 0.5
 	poisontype = /datum/reagent/water/blessed
@@ -1120,9 +1250,75 @@
 		M.apply_status_effect(/datum/status_effect/debuff/exposed)
 		M.blind_eyes(6)
 
-#undef ARROW_DAMAGE
-#undef BOLT_DAMAGE
-#undef BULLET_DAMAGE
-#undef ARROW_PENETRATION
-#undef BOLT_PENETRATION
-#undef BULLET_PENETRATION
+/obj/item/ammo_casing/caseless/rogue/heavy_bolt/silver
+	name = "heavy silver bolt"
+	desc = "A silvered lance, poised to impale the unimaginable. You feel the hands of another guiding your own, as you prepare \
+	to load; may it be guidence from a higher power, or your wit upon the verge of breaking? </br>'God, please..'"
+	projectile_type = /obj/projectile/bullet/reusable/heavy_bolt/silver
+	icon_state = "silvheavybolt"
+	icon = 'icons/roguetown/weapons/ammo.dmi'
+	max_integrity = 30
+	force = 12
+	is_silver = TRUE
+
+/obj/projectile/bullet/reusable/heavy_bolt/silver
+	name = "heavy silver bolt"
+	damage = 110
+	icon = 'icons/roguetown/weapons/ammo.dmi'
+	armor_penetration = 90
+	ammo_type = /obj/item/ammo_casing/caseless/rogue/heavy_bolt/silver
+	icon_state = "silvheavybolt_proj"
+	hitsound = 'sound/combat/hits/hi_bolt (3).ogg'
+	speed = 0.8 //Same speed as a crossbow bolt.
+
+// STAKE AMMO
+/obj/item/ammo_casing/caseless/rogue/heavy_bolt/stake
+	name = "siegestake"
+	desc = "A large branch that has been broken off of a boswellia tree, sharpened to a fine point. Though its prodigious \
+	size - comparable to a fencepost in length and width - makes it cumbersome for hand-to-hand stakings, siegestakes like these are perfect for disrupting \
+	curses from afar. </br>'Vampyres, gargoyles, necromancers, they're all the same - best when cooked well.'"
+	projectile_type = /obj/projectile/bullet/reusable/heavy_bolt/stake
+	possible_item_intents = list(/datum/intent/dagger/cut, /datum/intent/dagger/thrust, /datum/intent/dagger/thrust/pick)
+	icon = 'icons/roguetown/weapons/ammo.dmi'
+	icon_state = "heavystake"
+	max_integrity = 15
+	force = 20
+
+/obj/projectile/bullet/reusable/heavy_bolt/stake
+	name = "siegestake"
+	damage = 60
+	armor_penetration = 80
+	ammo_type = /obj/item/ammo_casing/caseless/rogue/heavy_bolt/stake
+	icon = 'icons/roguetown/weapons/ammo.dmi'
+	icon_state = "heavystake_proj"
+	hitsound = 'sound/combat/hits/hi_bolt (2).ogg'
+	speed = 0.8
+	poisontype = /datum/reagent/water/blessed
+	poisonamount = 6 //Deals 60 BRUTE and 30 BURN, on top of some mild afterburn.
+
+/obj/item/ammo_casing/caseless/rogue/heavy_bolt/stake_silver
+	name = "silver-tipped siegestake"
+	desc = "A large branch that has been broken off of a boswellia tree, sharpened to a fine point and tipped with blessed silver. Though its prodigious \
+	size - comparable to a fencepost in length and width - makes it cumbersome for hand-to-hand stakings, siegestakes like these are perfect for disrupting \
+	curses from afar.	</br>'Requiescat in pace..' - '..may thee rest in peace.'"
+	projectile_type = /obj/projectile/bullet/reusable/heavy_bolt/stake_silver
+	possible_item_intents = list(/datum/intent/dagger/cut, /datum/intent/dagger/thrust, /datum/intent/dagger/thrust/pick)
+	icon = 'icons/roguetown/weapons/ammo.dmi'
+	icon_state = "silvheavystake"
+	max_integrity = 15
+	force = 20
+	is_silver = TRUE
+
+/obj/projectile/bullet/reusable/heavy_bolt/stake_silver
+	name = "silver-tipped siegestake"
+	damage = 70 // In essence, a lesser version of the traditional silver siegebolts.
+	armor_penetration = 90
+	ammo_type = /obj/item/ammo_casing/caseless/rogue/heavy_bolt/stake_silver
+	icon = 'icons/roguetown/weapons/ammo.dmi'
+	icon_state = "silvheavystake_proj"
+	hitsound = 'sound/combat/hits/hi_bolt (2).ogg'
+	speed = 0.6
+	poisontype = /datum/reagent/water/blessed
+	poisonamount = 4 //Deals 70 BRUTE and 40 BURN, on top of some mild afterburn.
+
+#undef ARROW_EMBEDDING

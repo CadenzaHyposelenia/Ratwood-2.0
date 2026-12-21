@@ -37,6 +37,14 @@
 	blade_dulling = DULLING_BASHCHOP
 	debris = list(/obj/item/grown/log/tree/small = 1)
 
+/proc/has_table_surface(location)
+	return !!get_table_surface(location)
+
+/proc/get_table_surface(location)
+	if(!location)
+		return null
+	return (locate(/obj/structure/table) in location) || (locate(/obj/structure/flora/roguetree/stump) in location)
+
 /obj/structure/table/Initialize(mapload)
 	. = ..()
 	AddComponent(/datum/component/hiding_spot, \
@@ -100,7 +108,7 @@
 			return 1
 	if(mover.throwing)
 		return 1
-	if(locate(/obj/structure/table) in get_turf(mover))
+	if(has_table_surface(get_turf(mover)))
 		return 1
 	else
 		return !density
@@ -435,13 +443,51 @@
 	resistance_flags = FLAMMABLE
 	max_integrity = 40 //making this weak, its fragile
 	smooth = 0
-	debris = list(/obj/item/grown/log/tree/small, /obj/item/roguegear)
+	static_debris = list(/obj/item/grown/log/tree/small, /obj/item/roguegear/bronze)
 	climb_offset = 10
 
 
 
 /obj/structure/table/wood/poker/narsie_act()
 	..(FALSE)
+
+/obj/structure/table/wood/smooth
+	name = "wooden table"
+	desc = "A sturdy wooden table that joins up neatly with others like it."
+	icon = 'icons/obj/smooth_structures/tablewood_smooth.dmi'
+	icon_state = "tablewood_smooth"
+	smooth = SMOOTH_TRUE
+	canSmoothWith = list(/obj/structure/table/wood/smooth)
+
+/obj/structure/table/wood/round
+	name = "round wooden table"
+	desc = "A sturdy, round wooden table."
+	icon_state = "tablewood_round"
+
+/obj/structure/table/wood/cloth
+	name = "brown draped table"
+	desc = "A sturdy wooden table draped in cloth."
+	icon_state = "tablecloth_brown"
+
+/obj/structure/table/wood/cloth/beige
+	name = "beige draped table"
+	icon_state = "tablecloth_beige"
+
+/obj/structure/table/wood/cloth/red
+	name = "red draped table"
+	icon_state = "tablecloth_red"
+
+/obj/structure/table/wood/cloth/blue
+	name = "blue draped table"
+	icon_state = "tablecloth_blue"
+
+/obj/structure/table/wood/cloth/green
+	name = "green draped table"
+	icon_state = "tablecloth_green"
+
+/obj/structure/table/wood/cloth/purple
+	name = "purple draped table"
+	icon_state = "tablecloth_purple"
 
 /obj/structure/table/wood/fancy
 	name = "fancy table"
@@ -458,7 +504,8 @@
 		/obj/structure/table/wood/fancy/purple,
 		/obj/structure/table/wood/fancy/red,
 		/obj/structure/table/wood/fancy/royalblack,
-		/obj/structure/table/wood/fancy/royalblue)
+		/obj/structure/table/wood/fancy/royalblue,
+		/obj/structure/table/wood/fancy/navy)
 	var/smooth_icon = 'icons/obj/smooth_structures/fancy_table.dmi' // see Initialize()
 
 /obj/structure/table/wood/fancy/Initialize(mapload)
@@ -504,6 +551,10 @@
 /obj/structure/table/wood/fancy/royalblue
 	icon_state = "fancy_table_royalblue"
 	smooth_icon = 'icons/obj/smooth_structures/fancy_table_royalblue.dmi'
+
+/obj/structure/table/wood/fancy/navy
+	icon_state = "fancy_table_navy"
+	smooth_icon = 'icons/obj/smooth_structures/fancy_table_navy.dmi'
 
 /obj/structure/table/wood/folding
 	name = "folding table"
@@ -657,7 +708,6 @@
 	buckle_lying = -1
 	buckle_requires_restraints = 1
 	buckle_blocks_spells = TRUE
-	var/mob/living/carbon/human/patient = null
 
 /obj/structure/table/optable/Initialize(mapload)
 	. = ..()
@@ -666,14 +716,3 @@
 	pushed_mob.forceMove(loc)
 	pushed_mob.set_resting(TRUE, TRUE)
 	visible_message("<span class='notice'>[user] has laid [pushed_mob] on [src].</span>")
-	check_patient()
-
-/obj/structure/table/optable/proc/check_patient()
-	var/mob/living/carbon/human/M = locate(/mob/living/carbon/human, loc)
-	if(M)
-		if(M.resting)
-			patient = M
-			return TRUE
-	else
-		patient = null
-		return FALSE

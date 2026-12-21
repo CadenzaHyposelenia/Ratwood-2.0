@@ -1,4 +1,5 @@
 /obj/item/seeds
+	juice_results = list(/datum/reagent/consumable/oil/seed = 1)
 	name = "seeds"
 	icon = 'icons/obj/hydroponics/seeds.dmi'
 	icon_state = "seed"
@@ -128,6 +129,7 @@
 	var/type = pick(list(
 	/obj/item/seeds/wheat,
 	/obj/item/seeds/wheat/oat,
+	/obj/item/seeds/bakersroot,
 	/obj/item/seeds/rice,
 	/obj/item/seeds/apple,
 	/obj/item/seeds/pear,
@@ -157,7 +159,23 @@
 	/obj/item/seeds/pumpkin,
 	/obj/item/seeds/carrot,
 	/obj/item/seeds/cucumber,
-	/obj/item/seeds/eggplant,))
+	/obj/item/seeds/eggplant,
+	/obj/item/seeds/beans,
+	/obj/item/seeds/lentils,
+	/obj/item/seeds/maize,
+	/obj/item/seeds/avocado,
+	/obj/item/seeds/mango,
+	/obj/item/seeds/mangosteen,
+	/obj/item/seeds/ollie,
+	/obj/item/seeds/dragonfruit,
+	/obj/item/seeds/pineapple,
+	/obj/item/seeds/cocaudo,
+	/obj/item/seeds/spore/borowiki,
+	/obj/item/seeds/spore/capillus,
+	/obj/item/seeds/spore/caveweep,
+	/obj/item/seeds/spore/drowsbane,
+	/obj/item/seeds/spore/merkel,
+	/obj/item/seeds/spore/waddle,))
 
 	var/obj/item/seeds/boi = new type
 	boi.forceMove(get_turf(src))
@@ -173,6 +191,10 @@
 /obj/item/seeds/wheat/oat
 	seed_identity = "oat seeds"
 	plant_def_type = /datum/plant_def/oat
+
+/obj/item/seeds/bakersroot
+	seed_identity = "baker's root seeds"
+	plant_def_type = /datum/plant_def/bakersroot
 
 /obj/item/seeds/rice
 	seed_identity = "rice seeds"

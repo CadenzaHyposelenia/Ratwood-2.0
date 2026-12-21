@@ -182,6 +182,10 @@
 	new /obj/effect/decal/cleanable/dreamfiend_ichor/huge(loc)
 	qdel(src)
 
+/mob/living/simple_animal/hostile/rogue/dreamfiend/ancient/summoned/death()
+	new /obj/effect/decal/cleanable/dreamfiend_ichor/huge(loc)
+	qdel(src)
+
 /obj/effect/decal/cleanable/dreamfiend_ichor
 	name = "vile ichor"
 	desc = "this dark shifting liquid looks impossibly deep"
@@ -207,7 +211,7 @@
 	animname = "cut"
 	blade_class = BCLASS_CHOP
 	hitsound = list('modular_azurepeak/sound/mobs/abyssal/abyssal_attack.ogg','modular_azurepeak/sound/mobs/abyssal/abyssal_attack2.ogg')
-	penfactor = 30
+	penfactor = PEN_MEDIUM
 
 // EVENT mobs and mappable mobs. (USE SPARINGLY)
 /mob/living/simple_animal/hostile/rogue/dreamfiend/unbound

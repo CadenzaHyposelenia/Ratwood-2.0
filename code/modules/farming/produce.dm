@@ -51,7 +51,7 @@
 
 /// Squashing logic. Returns TRUE if food is squashed and qdeleted, FALSE - otherwise.
 /obj/item/reagent_containers/food/snacks/grown/proc/squash(atom/movable/hit_atom, datum/thrownthing/throwingdatum)
-	var/mob/living/thrower = throwingdatum?.thrower
+	var/mob/living/thrower = throwingdatum?.get_thrower()
 	if(istype(thrower) && (thrower.STASTR < 9 && prob(40 + (20 - thrower.STASTR))))
 		visible_message(span_warning("[src] bounces off [hit_atom]!"))
 		return FALSE // If thrower is weaker than average, it bounces off with no effect just for the pun of it.
@@ -80,6 +80,8 @@
 	return TRUE
 
 /obj/item/reagent_containers/food/snacks/grown/wheat
+	slice_path = /obj/item/reagent_containers/food/snacks/rogue/bulgur_raw
+	slices_num = 1
 	seed = /obj/item/seeds/wheat
 	name = "wheat grain"
 	desc = "Wheat grains, ready to be milled into powder."
@@ -124,7 +126,93 @@
 	mill_result = /obj/item/reagent_containers/powder/flour
 	dropshrink = 0.9
 
+/obj/item/reagent_containers/food/snacks/grown/bakersroot
+	seed = /obj/item/seeds/bakersroot
+	name = "baker's root"
+	desc = "A starchy root caked in dirt. It should be washed before eating."
+	icon = 'icons/roguetown/items/bakers_root.dmi'
+	icon_state = "br_raw"
+	tastes = list("earthy starch" = 1)
+	bitesize = 1
+	foodtype = VEGETABLES
+	list_reagents = list(/datum/reagent/toxin/bad_food = 6)
+	faretype = FARE_POOR
+	rotprocess = null
+	eat_effect = /datum/status_effect/debuff/badmeal
+	var/water_added
+	var/scrubbed_times = 0
+	var/scraped_clean = FALSE
+
+/obj/item/reagent_containers/food/snacks/grown/bakersroot/attackby(obj/item/I, mob/living/user, params)
+	var/found_table = locate(/obj/structure/table) in loc
+	var/obj/item/reagent_containers/container = I
+	update_cooktime(user)
+	if(isturf(loc) && !found_table)
+		to_chat(user, span_notice("Need a table..."))
+		return ..()
+	if(water_added)
+		if(scrubbed_times < 2)
+			to_chat(user, span_notice("It needs to be scrubbed before scraping."))
+			return TRUE
+		if(scraped_clean)
+			return ..()
+		if(!I.get_sharpness())
+			to_chat(user, span_notice("I need something sharp to scrape the skin off."))
+			return TRUE
+		to_chat(user, span_notice("Scraping the tough skin off..."))
+		playsound(get_turf(user), 'sound/items/wood_sharpen.ogg', 50, TRUE, -1)
+		if(do_after(user, short_cooktime * 2, target = src))
+			add_sleep_experience(user, /datum/skill/craft/cooking, user.STAINT)
+			name = "scraped baker's root"
+			scraped_clean = TRUE
+		return TRUE
+	if(!istype(container))
+		return ..()
+	if(!container.reagents.has_reagent(/datum/reagent/water, 20))
+		to_chat(user, span_notice("Needs more water to wash it."))
+		return TRUE
+	to_chat(user, span_notice("Adding water, now it needs to be scrubbed clean..."))
+	playsound(get_turf(user), 'modular/Neu_Food/sound/splishy.ogg', 100, TRUE, -1)
+	if(!do_after(user, short_cooktime * 2, target = src))
+		return TRUE
+	add_sleep_experience(user, /datum/skill/craft/cooking, user.STAINT)
+	name = "wet baker's root"
+	container.reagents.remove_reagent(/datum/reagent/water, 20)
+	water_added = TRUE
+	return TRUE
+
+/obj/item/reagent_containers/food/snacks/grown/bakersroot/attack_hand(mob/living/user)
+	if(!water_added)
+		return ..()
+	update_cooktime(user)
+	playsound(get_turf(user), 'modular/Neu_Food/sound/kneading_alt.ogg', 90, TRUE, -1)
+	if(!do_after(user, short_cooktime * 2, target = src))
+		return TRUE
+	add_sleep_experience(user, /datum/skill/craft/cooking, user.STAINT)
+	if(scrubbed_times < 2)
+		scrubbed_times++
+		if(scrubbed_times < 2)
+			to_chat(user, span_notice("It still needs more scrubbing."))
+		else
+			to_chat(user, span_notice("The skin needs to be scraped off with something sharp."))
+		return TRUE
+	if(!scraped_clean)
+		to_chat(user, span_notice("The skin needs to be scraped off with something sharp."))
+		return TRUE
+	new /obj/item/reagent_containers/food/snacks/grown/bakersroot/clean(loc)
+	qdel(src)
+	return TRUE
+
+/obj/item/reagent_containers/food/snacks/grown/bakersroot/clean
+	desc = "A clean, starchy root. It can be eaten or milled into flour."
+	icon_state = "br_clean"
+	foodtype = GRAIN | VEGETABLES
+	list_reagents = list(/datum/reagent/consumable/nutriment = 2)
+	mill_result = /obj/item/reagent_containers/powder/flour
+	eat_effect = null
+
 /obj/item/reagent_containers/food/snacks/grown/apple
+	juice_results = list(/datum/reagent/consumable/juice/apple = JUICE_YIELD)
 	seed = /obj/item/seeds/apple
 	name = "apple"
 	desc = "Deliciously crisp and fragrant. It's said that archers will sometimes \
@@ -208,6 +296,7 @@
 	splat_type = /obj/effect/decal/cleanable/food/plant_smudge
 
 /obj/item/reagent_containers/food/snacks/grown/fruit/pear
+	juice_results = list(/datum/reagent/consumable/juice/pear = JUICE_YIELD)
 	name = "pear"
 	seed = /obj/item/seeds/pear
 	desc = "A juicy, bell-shaped fruit with a delicate sweetness and soft, grainy flesh."
@@ -216,6 +305,7 @@
 	splat_color = "#D2B48C"
 
 /obj/item/reagent_containers/food/snacks/grown/fruit/lemon
+	juice_results = list(/datum/reagent/consumable/juice/lemon = JUICE_YIELD)
 	name = "lemon"
 	seed = /obj/item/seeds/lemon
 	desc = "A bright yellow citrus fruit, prized for its tart, refreshing juice and fragrant zest."
@@ -224,6 +314,7 @@
 	splat_color = "#FFFF00"
 
 /obj/item/reagent_containers/food/snacks/grown/fruit/lime
+	juice_results = list(/datum/reagent/consumable/juice/lime = JUICE_YIELD)
 	name = "lime"
 	seed = /obj/item/seeds/lime
 	desc = "A small, green citrus fruit with a sharp, tangy flavor, often used to add zest to dishes and drinks."
@@ -243,6 +334,7 @@
 		)
 
 /obj/item/reagent_containers/food/snacks/grown/fruit/tangerine
+	juice_results = list(/datum/reagent/consumable/juice/orange = JUICE_YIELD)
 	name = "tangerine"
 	seed = /obj/item/seeds/tangerine
 	desc = "A small, easy-to-peel citrus fruit with a vibrant orange color and sweet, juicy segments. It is most popularly known for \
@@ -263,6 +355,7 @@
 	eat_effect = /datum/status_effect/buff/sweet
 
 /obj/item/reagent_containers/food/snacks/grown/fruit/plum
+	juice_results = list(/datum/reagent/consumable/juice/plum = JUICE_YIELD)
 	name = "plum"
 	seed = /obj/item/seeds/plum
 	desc = "A smooth-skinned fruit with juicy, sweet-tart flesh and a deep purple or red hue."
@@ -271,6 +364,7 @@
 	splat_color = "#8B008B"
 
 /obj/item/reagent_containers/food/snacks/grown/fruit/strawberry
+	juice_results = list(/datum/reagent/consumable/juice/strawberry = JUICE_YIELD)
 	name = "strawberry"
 	seed = /obj/item/seeds/strawberry
 	desc = "A small, red fruit with a sweet taste. It is often used in desserts."
@@ -290,6 +384,7 @@
 		)
 
 /obj/item/reagent_containers/food/snacks/grown/fruit/blackberry
+	juice_results = list(/datum/reagent/consumable/juice/blackberry = JUICE_YIELD)
 	name = "blackberry"
 	seed = /obj/item/seeds/blackberry
 	desc = "A small, dark fruit with a sweet and slightly tart taste. It is often used in desserts, or - when smothered in sugar and doused in boiling fat - jams."
@@ -320,6 +415,7 @@
 	eat_effect = /datum/status_effect/buff/sweet
 
 /obj/item/reagent_containers/food/snacks/grown/fruit/raspberry
+	juice_results = list(/datum/reagent/consumable/juice/raspberry = JUICE_YIELD)
 	name = "raspberry"
 	seed = /obj/item/seeds/raspberry
 	desc = "A small, red fruit with a sweet and slightly tart taste. It is often used in desserts."
@@ -328,6 +424,8 @@
 	splat_color = "#A01600"
 
 /obj/item/reagent_containers/food/snacks/grown/fruit/tomato
+	mill_result = /obj/item/reagent_containers/food/snacks/grown/fruit/tomato_sauce
+	juice_results = list(/datum/reagent/consumable/juice/tomato = JUICE_YIELD)
 	name = "tomato"
 	seed = /obj/item/seeds/tomato
 	desc = "A plump, red fruit with juicy flesh and a balanced sweet-tart flavor, essential in salads and sauces. A seasoned culinarian knowns to always split their tomatoes, in order to fashion the smoothest sauces."
@@ -346,6 +444,7 @@
 	splat_color = "#CD5320"
 
 /obj/item/reagent_containers/food/snacks/grown/berries/rogue
+	juice_results = list(/datum/reagent/consumable/juice/jackberry = JUICE_YIELD)
 	seed = /obj/item/seeds/berryrogue
 	name = "jacksberries"
 	desc = ""
@@ -404,6 +503,7 @@
 	add_overlay(item_overlay)
 
 /obj/item/reagent_containers/food/snacks/grown/berries/rogue/poison
+	juice_results = list(/datum/reagent/consumable/juice/jackberry = JUICE_YIELD, /datum/reagent/berrypoison = 5)
 	seed = /obj/item/seeds/berryrogue/poison
 	icon_state = "berries"
 	tastes = list("berry" = 1)

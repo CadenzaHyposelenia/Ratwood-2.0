@@ -42,15 +42,14 @@
 
 /datum/crown_import/rotpotion
 	name = "Crate of Rot Cure Potions"
-	desc = "A sought-after crate of rare potions of rot-curing."
+	desc = "A sought-after crate of rare potion of rot-curing."
 	item_type = /obj/structure/closet/crate/chest/steward/rotpotion
-	base_cost = 400		//Expensive, 200 each roughly. Four uses total, as only 5u needed to reverse rot. Each bottle is 10u.
+	base_cost = 400
 	source_region_id = TRADE_REGION_ROCKHILL
 	import_amt = 1
 
 /obj/structure/closet/crate/chest/steward/rotpotion/Initialize(mapload)
 	. = ..()
-	new /obj/item/reagent_containers/glass/bottle/alchemical/rogue/rotcure(src)
 	new /obj/item/reagent_containers/glass/bottle/alchemical/rogue/rotcure(src)
 
 /datum/crown_import/knight
@@ -299,20 +298,17 @@
 	new /obj/item/roguebin(src)
 	new /obj/item/reagent_containers/glass/bucket(src)
 
-/datum/roguestock/import/houndstonegem
-	name = "Houndstone Gem Crate"
-	desc = "Gems needed for Houndstones."
-	item_type = /obj/structure/closet/crate/chest/steward/houndstonegem
-	export_price = 100
-	importexport_amt = 1
+/datum/crown_import/houndstones
+	name = "Houndstone Crate"
+	desc = "Three houndstones"
+	item_type = /obj/structure/closet/crate/chest/steward/houndstones
+	base_cost = 200
+	import_amt = 1
 
-/obj/structure/closet/crate/chest/steward/houndstonegem/Initialize(mapload)
+/obj/structure/closet/crate/chest/steward/houndstones/Initialize(mapload)
 	. = ..()
-	new /obj/item/roguegem/houndgem(src)
-	new /obj/item/roguegem/houndgem(src)
-	new /obj/item/roguegem/houndgem(src)
-	new /obj/item/roguegem/houndgem(src)
-	new /obj/item/roguegem/houndgem(src)
+	for(var/i = 1 to 3)
+		new /obj/item/scomstone/bad/garrison(src)
 
 /datum/crown_import/craftsman
 	name = "Craftsman Crate"
@@ -385,7 +381,7 @@
 
 /obj/structure/closet/crate/chest/steward/alcoholset/Initialize(mapload)
 	. = ..()
-	new /obj/item/reagent_containers/glass/bottle/rogue/beer/gronnmead(src)
+	new /obj/item/reagent_containers/glass/bottle/rogue/beer/hammerholdmead(src)
 	new /obj/item/reagent_containers/glass/bottle/rogue/beer/nred(src)
 	new /obj/item/reagent_containers/glass/bottle/rogue/beer/voddena(src)
 	new /obj/item/reagent_containers/glass/bottle/rogue/whitewine(src)

@@ -581,10 +581,10 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	name = "zigar"
 	desc = "Dried westleach and hypericum carefully wrapped in fine paper. It has a particularly smooth taste with a burns and scratches effect."
 	smoketime = 240
-	icon_state = "stogieoff"
-	icon_on = "stogieon"
-	icon_off = "stogieoff"
-	item_state = "stogieoff"
+	icon_state = "spliffoff"
+	icon_on = "spliffon"
+	icon_off = "spliffoff"
+	item_state = "spliffoff"
 	list_reagents = list(/datum/reagent/drug/nicotine = 30, /datum/reagent/drug/petun = 15)
 
 /obj/item/clothing/mask/cigarette/rollie/zigar/cheroot
@@ -695,14 +695,16 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 		return
 	smoketime = max(smoketime -1, 0)
 	if(smoketime <= 0)
+		lit = FALSE
+		packeditem = FALSE
+		name = "empty [initial(name)]"
+		set_light_on(FALSE)
+		update_icon_state()
 		if(ismob(loc))
 			var/mob/living/M = loc
 			to_chat(M, span_notice("The [name] goes out."))
-			lit = 0
-			update_icon_state()
 			M.update_inv_mouth()
-			packeditem = 0
-			name = "empty [initial(name)]"
+			M.update_inv_hands()
 			record_featured_stat(FEATURED_STATS_SMOKERS, M)
 		STOP_PROCESSING(SSobj, src)
 		return
@@ -759,7 +761,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 		update_icon_state()
 		STOP_PROCESSING(SSobj, src)
 		return
-	if(!lit && smoketime > 0)
+	if(!lit && (packeditem || smoketime > 0))
 		smoketime = 0
 		to_chat(user, span_notice("I empty [src] onto [location]."))
 		new /obj/item/ash(location)

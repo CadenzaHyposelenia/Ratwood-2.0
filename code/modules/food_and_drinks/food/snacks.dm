@@ -58,6 +58,10 @@ All foods are distributed among various categories. Use common sense.
 	var/portable = TRUE
 	var/fried_type = null	//instead of becoming
 	var/deep_fried_type = null
+	/// What this becomes when boiled in a pot of water
+	var/boiled_type = null
+	/// What this becomes when cured in a smoker
+	var/smoked_type = null
 	var/filling_color = "#FFFFFF" //color to use when added to custom food.
 	var/custom_food_type = null  //for food customizing. path of the custom food to create
 	var/junkiness = 0  //for junk food. used to lower human satiety.
@@ -124,7 +128,7 @@ All foods are distributed among various categories. Use common sense.
 	..()
 	if(rotprocess)
 		if(!istype(loc, /obj/structure/closet/crate/chest) && ! istype(loc, /obj/item/cooking/platter)  && !istype(loc, /obj/structure/roguemachine/vendor) && !istype (loc, /obj/item/storage/backpack/rogue/artibackpack)&& !istype (loc, /obj/structure/table/cooling))
-			if(!locate(/obj/structure/table) in loc)
+			if(!has_table_surface(loc))
 				warming -= 20 //ssobj processing has a wait of 20
 			else
 				if(locate(/obj/structure/table/cooling) in loc)
@@ -265,6 +269,15 @@ All foods are distributed among various categories. Use common sense.
 	if(!eater)
 		return
 
+	var/datum/charflaw/addiction/corpulent/gluttony = eater.get_flaw(/datum/charflaw/addiction/corpulent)
+	if(gluttony && !gluttony.sated)
+		gluttony.bites += 1 + (faretype >= FARE_FINE)
+		if(gluttony.bites >= gluttony.bites_needed)
+			gluttony.bites = 0
+			eater.sate_addiction(/datum/charflaw/addiction/corpulent)
+		else
+			to_chat(eater, span_warning("I need more..."))
+
 	if(HAS_TRAIT(eater, TRAIT_HEMOPHAGE)) //trait desc states that normal food would make them ill, adjusted accordingly
 		eater.adjustToxLoss(2)
 
@@ -312,7 +325,7 @@ All foods are distributed among various categories. Use common sense.
 		if (!HAS_TRAIT(human_eater, TRAIT_NASTY_EATER) && !HAS_TRAIT(human_eater, TRAIT_ORGAN_EATER) && !HAS_TRAIT(human_eater, TRAIT_WILD_EATER))
 			if (human_eater.is_noble())
 				if (!portable)
-					if(!(locate(/obj/structure/table) in range(1, eater)))
+					if(!has_table_surface(range(1, eater)))
 						eater.add_stress(/datum/stressevent/noble_ate_without_table) // look i just had to okay?
 						if (prob(25))
 							to_chat(eater, span_red("I should really eat this at a table..."))
@@ -462,6 +475,7 @@ All foods are distributed among various categories. Use common sense.
 				reagents.trans_to(M, amt2take, transfered_by = user, method = INGEST)
 				bitecount++
 				On_Consume(M)
+				SEND_SIGNAL(M, COMSIG_LIVING_ATE_FOOD, src)
 				checkLiked(fraction, M)
 				if(bitecount >= bitesize)
 					qdel(src)
@@ -649,7 +663,7 @@ All foods are distributed among various categories. Use common sense.
 
 	if ( \
 			!isturf(src.loc) || \
-			!(locate(/obj/structure/table) in src.loc) && \
+			!has_table_surface(src.loc) && \
 			!(locate(/obj/structure/table/optable) in src.loc) && \
 			!(locate(/obj/item/storage/bag/tray) in src.loc) \
 		)
@@ -720,12 +734,21 @@ All foods are distributed among various categories. Use common sense.
 			trash = null
 			return
 
-/obj/item/reagent_containers/food/snacks/proc/update_snack_overlays(obj/item/reagent_containers/food/snacks/S)
+/obj/item/reagent_containers/food/snacks/proc/update_snack_overlays(obj/item/reagent_containers/food/snacks/source_snack)
 	cut_overlays()
-	var/mutable_appearance/filling = mutable_appearance(icon, "[initial(icon_state)]_filling")
+	var/filling_state = "[initial(icon_state)]_filling"
+	// A missing state would draw the icon file's unnamed placeholder sprite over the food
+	if(!icon_exists(icon, filling_state))
+		return
+	var/mutable_appearance/filling = mutable_appearance(icon, filling_state)
 	filling.color = filling_color
 
 	add_overlay(filling)
+
+/// Removes the reagents this food naturally comes with, such as nutriment. Anything added to it later stays.
+/obj/item/reagent_containers/food/snacks/proc/remove_natural_reagents()
+	for(var/natural_reagent in list_reagents)
+		reagents?.del_reagent(natural_reagent)
 
 // initialize_cooked_food() is called when microwaving the food
 /obj/item/reagent_containers/food/snacks/proc/initialize_cooked_food(obj/item/reagent_containers/food/snacks/S, cooking_efficiency = 1)
@@ -806,15 +829,6 @@ All foods are distributed among various categories. Use common sense.
 		contents += W
 		stored_item = 1
 		return 1 // no afterattack here
-
-/obj/item/reagent_containers/food/snacks/MouseDrop(atom/over)
-	var/turf/T = get_turf(src)
-	var/obj/structure/table/TB = locate(/obj/structure/table) in T
-	if(TB)
-		TB.MouseDrop(over)
-	else
-		return ..()
-
 
 /obj/item/reagent_containers/food/snacks/badrecipe
 	name = "burned mess"
